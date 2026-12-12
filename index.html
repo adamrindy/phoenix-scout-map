@@ -22,7 +22,7 @@ input,textarea,select{font:inherit;color:inherit}
 header{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
 header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.01em}
 header .sub{color:var(--muted);font-size:12.5px}
-.sun{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.sun{display:flex;gap:8px;flex-wrap:wrap;flex-basis:100%;justify-content:flex-end}
 .sunday{font-size:11.5px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--bg);white-space:nowrap}
 .sunday b{font-weight:600}
 aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
@@ -149,6 +149,22 @@ main{position:relative;min-height:0}
 .lb .strip img{height:54px;width:72px;object-fit:cover;border-radius:4px;opacity:.5;cursor:pointer;max-width:none}
 .lb .strip img.on{opacity:1;outline:2px solid #fff}
 .banner{background:#fff6dc;border-bottom:1px solid #f0dc9c;padding:10px 14px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.help{position:fixed;inset:0;background:rgba(20,19,17,.55);z-index:3500;display:none;align-items:center;justify-content:center;padding:20px}
+.help.open{display:flex}
+.help .box{background:var(--panel);border-radius:14px;max-width:640px;width:100%;max-height:calc(100vh - 40px);overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.help .hd{display:flex;align-items:center;justify-content:space-between;padding:18px 22px 6px}
+.help h2{margin:0;font-size:19px}
+.help .bd{padding:4px 22px 8px}
+.help .intro{color:#3a3732;margin:6px 0 14px}
+.help ol{margin:0;padding:0;list-style:none;counter-reset:st}
+.help li{counter-increment:st;display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--soft)}
+.help li:before{content:counter(st);width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+.help li b{display:block;margin-bottom:2px}
+.help li span{color:#4b4740;font-size:13.5px}
+.help .k{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:0 6px;font-size:12px;background:#fff;font-weight:600}
+.help .ft{padding:12px 22px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12.5px}
+.helpbtn{margin-left:auto}
+@media (max-width:860px){.helpbtn{margin-left:0}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 @media (max-width:860px){
@@ -169,6 +185,7 @@ main{position:relative;min-height:0}
       <h1>Phoenix Location Scout</h1>
       <div class="sub" id="sub"></div>
     </div>
+    <button class="btn helpbtn" id="helpBtn">How to use this map</button>
     <div class="sun" id="sun"></div>
   </header>
   <aside>
@@ -212,6 +229,21 @@ main{position:relative;min-height:0}
   </div>
   <div class="strip" id="lbStrip"></div>
 </div>
+<div class="help" id="help"><div class="box" role="dialog" aria-labelledby="helpT">
+  <div class="hd"><h2 id="helpT">How to use this map</h2><button class="btn sm" id="helpX">Close ✕</button></div>
+  <div class="bd">
+    <p class="intro">This map holds every photo from the Phoenix location scout, plotted where it was taken. Use it to pick the setups you like, see how far apart they are, and build the shot list for the three shoot days.</p>
+    <ol>
+      <li><div><b>Browse the locations</b><span>Each numbered pin is a location, colored by area. Click a pin or a name in the list to see its notes (permits, access) and all of its photos. Use the search box and area filters to narrow things down, for example "stairs" or "lawn".</span></div></li>
+      <li><div><b>Look through the photos</b><span>Click any photo to open it full size. Use the <span class="k">←</span> <span class="k">→</span> keys to flip through. Each photo shows when it was taken and which way the camera was facing. "Show on map" jumps to the exact spot.</span></div></li>
+      <li><div><b>Mark the shots you want</b><span>On any photo, click <b style="display:inline">★ Favorite</b> or <b style="display:inline">? Considering</b>. You can also press <span class="k">F</span> or <span class="k">C</span> in the full-size view. Give a shot a short name (like "steel stairs") so everyone knows which setup you mean. You can mark a whole location the same way.</span></div></li>
+      <li><div><b>See where things are</b><span>Marked shots show on the map as gold (★) or dark (?) dots. Each location lists its marked shots with the walking distance between them, plus the nearest other locations. "Measure distance" lets you click any two points.</span></div></li>
+      <li><div><b>Build the day plan</b><span>On a location's page, add it to Day 1, 2 or 3. The Day plan tab puts the stops in order, shows rough travel times and your marked shots under each stop, and opens each day's route in Google Maps for real drive times. Sunrise, sunset and golden hour are listed for each day.</span></div></li>
+      <li><div><b>Share your picks</b><span>Your marks are saved in your own browser only. To share them, click <b style="display:inline">Copy share link</b> and send it: whoever opens it sees your marks and can merge them with theirs. <b style="display:inline">Export marks</b> and <b style="display:inline">Import</b> do the same with a file.</span></div></li>
+    </ol>
+  </div>
+  <div class="ft"><span>You can reopen this anytime from the "How to use this map" button.</span><button class="btn dark" id="helpGo">Start exploring</button></div>
+</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -481,7 +513,13 @@ function showBanner(inc,src){
 const hm=location.hash.match(/marks=([^&]+)/);
 if(hm){ try{ const inc=dec(hm[1]); if(!Object.keys(st.marks).length && !st.plan.d1.length && !st.plan.d2.length && !st.plan.d3.length){ replaceWith(inc); save(); history.replaceState(null,"",location.pathname+location.search); toast("Loaded shared marks"); } else showBanner(inc,"marks from a shared link"); }catch(e){} }
 
+function help(open){ $("help").classList.toggle("open",open); if(!open){ try{ localStorage.setItem(KEY+"-help","1"); }catch(e){} } }
+$("helpBtn").onclick=()=>help(true); $("helpX").onclick=()=>help(false); $("helpGo").onclick=()=>help(false);
+$("help").onclick=e=>{ if(e.target.id==="help") help(false); };
+document.addEventListener("keydown",e=>{ if(e.key==="Escape" && $("help").classList.contains("open")) help(false); });
+let seen=false; try{ seen=!!localStorage.getItem(KEY+"-help"); }catch(e){}
 render();
+if(!seen) help(true);
 })();
 </script>
 </body>
