@@ -75,9 +75,25 @@ textarea.note{width:100%;min-height:60px;border:1px solid var(--line);border-rad
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .ph{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--soft);cursor:zoom-in}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
-.ph .heart{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:12px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
-.ph:hover .heart,.ph .heart.on{opacity:1}
-.ph .heart.on{background:var(--fav)}
+.ph .pm{position:absolute;right:4px;top:4px;display:flex;gap:3px;opacity:0;transition:opacity .12s}
+.ph:hover .pm,.ph .pm.has{opacity:1}
+.ph .pm button{width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:12px;display:grid;place-items:center;padding:0}
+.ph .pm button.fav.on{background:var(--fav)}
+.ph .pm button.maybe.on{background:var(--maybe)}
+.ph.fav{box-shadow:inset 0 0 0 3px var(--fav)}
+.ph.maybe{box-shadow:inset 0 0 0 3px var(--maybe)}
+.ph .lab{position:absolute;left:4px;right:4px;bottom:4px;font-size:10px;background:rgba(0,0,0,.6);color:#fff;border-radius:4px;padding:1px 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shots{display:flex;flex-direction:column;gap:2px}
+.shot{display:grid;grid-template-columns:46px 1fr auto;gap:9px;align-items:center;padding:4px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+.shot img{width:46px;height:34px;object-fit:cover;border-radius:4px}
+.shot .t{font-size:12.5px;font-weight:550}
+.shot .d{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.sb{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;font-size:9.5px;color:#fff;margin-right:5px;vertical-align:1px}
+.sb.fav{background:var(--fav)}.sb.maybe{background:var(--maybe)}
+.shotline{padding:0 12px 6px 42px;font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 10px}
+.shotline span{cursor:pointer}.shotline span:hover{color:var(--ink)}
+.lb .top .btn.maybe.on{background:#fff;color:var(--ink);border-color:#fff}
+.lb .lbl2{background:#24221f;border:1px solid #555;color:#eee;border-radius:8px;padding:7px 10px;width:230px;outline:none}
 .ph .nogps{position:absolute;left:4px;bottom:4px;font-size:9.5px;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:1px 5px}
 /* plan */
 .plan{padding:12px 14px 30px}
@@ -184,7 +200,7 @@ main{position:relative;min-height:0}
   <div class="top">
     <div><div class="t" id="lbT"></div><div class="m" id="lbM"></div></div>
     <div class="sp"></div>
-    <button class="btn" id="lbHeart">♥ Pick</button>
+    <input class="lbl2" id="lbLabel" placeholder="Name this shot (e.g. steel stairs)"><button class="btn" id="lbFav">★ Favorite</button><button class="btn maybe" id="lbMaybe">? Considering</button>
     <a class="btn" id="lbMap" target="_blank" rel="noopener">Google Maps</a>
     <button class="btn" id="lbLocate">Show on map</button>
     <button class="btn" id="lbClose">Close ✕</button>
@@ -211,9 +227,14 @@ const DAYCOL = ["#1c1b19","#c0392b","#2471a3"];
 const KEY = "phx-ss27-scout-v1";
 
 /* ---------- state ---------- */
-const blank = ()=>({marks:{},notes:{},picks:{},plan:{d1:[],d2:[],d3:[]}});
+const blank = ()=>({marks:{},notes:{},picks:{},plabels:{},plan:{d1:[],d2:[],d3:[]}});
 let st = blank();
 try{ const raw = localStorage.getItem(KEY); if(raw) st = Object.assign(blank(), JSON.parse(raw)); }catch(e){}
+for(const k in st.picks) if(st.picks[k]===1) st.picks[k]="fav";
+const pk=(s,p)=>s.id+"/"+p.f;
+function shotsOf(s){ return s.photos.map((p,i)=>({p,i,m:st.picks[pk(s,p)]})).filter(x=>x.m).sort((a,b)=>(a.m==="fav"?0:1)-(b.m==="fav"?0:1)); }
+function setPick(k,v){ if(st.picks[k]===v) delete st.picks[k]; else st.picks[k]=v; save(); }
+function shotName(s,x){ return st.plabels[pk(s,x.p)] || ("Shot "+(x.i+1)); }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
 
 let view = {tab:"spots", spot:null, q:"", areas:new Set(), markFilter:"all"};
@@ -269,9 +290,12 @@ let ptLayer = L.layerGroup().addTo(map), allPts=false;
 function drawPoints(){
   ptLayer.clearLayers();
   const list = allPts ? SPOTS : (view.spot?[BY[view.spot]]:[]);
-  list.forEach(s=>s.photos.forEach((p,i)=>{ if(p.nogps) return;
+  list.forEach(s=>s.photos.forEach((p,i)=>{ if(p.nogps || st.picks[pk(s,p)]) return;
     const c=L.circleMarker([p.lat,p.lon],{radius:allPts&&view.spot!==s.id?3:5,color:"#fff",weight:1,fillColor:COLORS[s.area],fillOpacity:.9});
     c.on("click",()=>openLb(s.id,i)); c.bindTooltip(`${s.name} · ${p.n}`); ptLayer.addLayer(c); }));
+  SPOTS.forEach(s=>shotsOf(s).forEach(x=>{ const ll=x.p.nogps?[s.lat,s.lon]:[x.p.lat,x.p.lon];
+    const c=L.circleMarker(ll,{radius:7,color:"#fff",weight:2,fillColor:x.m==="fav"?"#e8a500":"#3d3a35",fillOpacity:1});
+    c.on("click",()=>openLb(s.id,x.i)); c.bindTooltip(`${x.m==="fav"?"★":"?"} ${shotName(s,x)} · ${s.name}`,{className:"lab"}); ptLayer.addLayer(c); }));
 }
 $("allPts").onclick=()=>{ allPts=!allPts; $("allPts").classList.toggle("on",allPts); $("allPts").textContent=allPts?"Hide all photo points":"Show all photo points"; drawPoints(); };
 $("fitBtn").onclick=fitAll;
@@ -304,7 +328,7 @@ function matches(s){
   const mk=st.marks[s.id]||"none";
   if(view.markFilter!=="all" && mk!==view.markFilter) return false;
   const q=view.q.trim().toLowerCase();
-  if(q){ const hay=[s.name,s.area,s.tag,s.blurb,st.notes[s.id]||"",...s.photos.map(p=>p.n)].join(" ").toLowerCase();
+  if(q){ const hay=[s.name,s.area,s.tag,s.blurb,st.notes[s.id]||"",...s.photos.map(p=>p.n+" "+(st.plabels[pk(s,p)]||""))].join(" ").toLowerCase();
     if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
   return true;
 }
@@ -334,7 +358,7 @@ function renderList(){
     g.forEach(s=>{ const d=inDay(s.id).map(k=>"D"+k[1]).join(" ");
       h+=`<div class="card ${view.spot===s.id?"sel":""}" data-open="${s.id}"><img loading="lazy" src="thumbs/${s.photos[0].f}" alt="">
       <div><div class="nm"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span>${esc(s.name)}</div>
-      <div class="meta">${esc(s.tag)} · ${s.photos.length} photos${d?` · <b>${d}</b>`:""}${st.notes[s.id]?" · ✎":""}</div></div>${markBtns(s.id)}</div>`; });
+      <div class="meta">${esc(s.tag)} · ${s.photos.length} photos${d?` · <b>${d}</b>`:""}${(()=>{const sh=shotsOf(s),f=sh.filter(x=>x.m==="fav").length,m=sh.length-f;return (f?` · <b style="color:#b07d00">★${f}</b>`:"")+(m?` · ?${m}`:"")+(sh.length?" shots":"")})()}${st.notes[s.id]?" · ✎":""}</div></div>${markBtns(s.id)}</div>`; });
     h+=`</div>`; });
   side.innerHTML=h;
   const q=$("q"); q.oninput=()=>{ view.q=q.value; renderListKeepFocus(); };
@@ -352,10 +376,11 @@ function renderDetail(){
   <a class="btn" href="${gmaps(s.lat,s.lon)}" target="_blank" rel="noopener">Google Maps ↗</a></div>
   <div class="row" style="margin-top:0">${DAYS.map((d,i)=>{const k="d"+(i+1),on=st.plan[k].includes(s.id);return `<button class="btn sm ${on?"dark":""}" data-addday="${k}" data-id="${s.id}">${on?"✓ ":"+ "}${esc(d.label)} · ${esc(d.date)}</button>`}).join("")}</div>
   <div class="lbl">Notes</div><textarea class="note" id="note" placeholder="Permits, light direction, best frames, who to call…">${esc(st.notes[s.id]||"")}</textarea>
+  ${(()=>{const sh=shotsOf(s); if(!sh.length) return `<div class="lbl">Shots at this location</div><div class="hint" style="padding:0">Mark individual photos below with ★ or ? to plan specific setups here.</div>`; let prev=null; return `<div class="lbl">Shots at this location · ${sh.length}</div><div class="shots">`+sh.map(x=>{const here={lat:x.p.lat??s.lat,lon:x.p.lon??s.lon}; const d=prev?fmtMi(miles(prev,here))+" from last":""; prev=here; return `<div class="shot" data-lb="${x.i}"><img loading="lazy" src="thumbs/${x.p.f}" alt=""><span class="t"><span class="sb ${x.m}">${x.m==="fav"?"★":"?"}</span>${esc(shotName(s,x))}</span><span class="d">${d}</span></div>`}).join("")+`</div>`})()}
   <div class="lbl">Nearest spots</div><div class="near">${near.map(({o,mi})=>`<div data-open="${o.id}"><span class="n"><span class="num" style="background:${COLORS[o.area]}">${o.n}</span>${esc(o.name)}</span><span class="d">${legTxt(s,o)}</span></div>`).join("")}</div>
   <div class="lbl">Photos · ${s.photos.length}</div>`;
   sets.forEach(set=>{ if(set) h+=`<div class="setlbl">${esc(set)}</div>`;
-    h+=`<div class="grid">`+s.photos.map((p,i)=>p.s!==set?"":`<div class="ph" data-lb="${i}"><img loading="lazy" src="thumbs/${p.f}" alt="${esc(p.n)}"><button class="heart ${st.picks[s.id+"/"+p.f]?"on":""}" data-pick="${i}" title="Pick this photo">♥</button>${p.nogps?'<span class="nogps">no GPS</span>':""}</div>`).join("")+`</div>`; });
+    h+=`<div class="grid">`+s.photos.map((p,i)=>p.s!==set?"":`${(()=>{const m=st.picks[pk(s,p)]||"",lab=st.plabels[pk(s,p)];return `<div class="ph ${m}" data-lb="${i}"><img loading="lazy" src="thumbs/${p.f}" alt="${esc(p.n)}"><span class="pm ${m?"has":""}"><button class="fav ${m==="fav"?"on":""}" data-pick="${i}|fav" title="Favorite shot">★</button><button class="maybe ${m==="maybe"?"on":""}" data-pick="${i}|maybe" title="Considering">?</button></span>${lab?`<span class="lab">${esc(lab)}</span>`:""}`})()}${p.nogps?'<span class="nogps">no GPS</span>':""}</div>`).join("")+`</div>`; });
   h+=`</div>`; $("side").innerHTML=h;
   $("note").oninput=e=>{ const v=e.target.value; if(v.trim()) st.notes[s.id]=v; else delete st.notes[s.id]; save(); };
 }
@@ -367,7 +392,7 @@ function renderPlan(){
     ids.forEach((id,j)=>{ const s=BY[id];
       if(j>0){ const a=BY[ids[j-1]], mi=miles(a,s); tot+=mi; mins+= mi<0.6?Math.max(1,Math.round(mi*20)):driveMin(mi); h+=`<div class="leg">${legTxt(a,s)}</div>`; }
       h+=`<div class="stop"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span><span class="nm" data-open="${id}">${esc(s.name)}${st.marks[id]==="fav"?" ★":st.marks[id]==="maybe"?" ?":""}</span>
-      <span class="sbtns"><button data-mv="${k}|${j}|-1" title="Move up">↑</button><button data-mv="${k}|${j}|1" title="Move down">↓</button><button data-rm="${k}|${j}" title="Remove">✕</button></span></div>`; });
+      <span class="sbtns"><button data-mv="${k}|${j}|-1" title="Move up">↑</button><button data-mv="${k}|${j}|1" title="Move down">↓</button><button data-rm="${k}|${j}" title="Remove">✕</button></span></div>`; const sh=shotsOf(s); if(sh.length) h+=`<div class="shotline">${sh.map(x=>`<span data-shot="${id}|${x.i}"><span class="sb ${x.m}">${x.m==="fav"?"★":"?"}</span>${esc(shotName(s,x))}</span>`).join("")}</div>`; });
     h+=`<div class="ft"><span>${ids.length} stops${ids.length>1?` · ${fmtMi(tot)} · ~${mins} min moving`:""}</span>${ids.length?`<a class="btn sm" href="${route(ids)}" target="_blank" rel="noopener">Open route in Google Maps ↗</a>`:""}</div></div>`; });
   const fav=SPOTS.filter(s=>st.marks[s.id]==="fav"&&!inDay(s.id).length);
   if(fav.length) h+=`<div class="lbl" style="margin-top:6px">Favorites not scheduled yet</div>`+fav.map(s=>`<div class="stop"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span><span class="nm" data-open="${s.id}">${esc(s.name)}</span><span class="sbtns">${DAYS.map((d,i)=>`<button data-addday="d${i+1}" data-id="${s.id}" title="Add to ${esc(d.label)}" style="width:auto;padding:0 6px;font-size:11px">+D${i+1}</button>`).join("")}</span></div>`).join("");
@@ -382,11 +407,12 @@ function openSpot(id,fromMap){
   if(b.isValid()) map.flyToBounds(b.pad(.35),{maxZoom:19,duration:.6}); else map.flyTo([s.lat,s.lon],17);
 }
 document.addEventListener("click",e=>{
-  const t=e.target.closest("[data-mark],[data-open],[data-back],[data-area],[data-mf],[data-addday],[data-mv],[data-rm],[data-pick],[data-lb]"); if(!t) return;
+  const t=e.target.closest("[data-mark],[data-open],[data-back],[data-area],[data-mf],[data-addday],[data-mv],[data-rm],[data-pick],[data-lb],[data-shot]"); if(!t) return;
   const ds=t.dataset;
   if(ds.mark){ e.stopPropagation(); const id=ds.id; st.marks[id]=st.marks[id]===ds.mark?undefined:ds.mark; if(!st.marks[id]) delete st.marks[id]; save();
     const keepScroll=$("side").scrollTop; render(); $("side").scrollTop=keepScroll; return; }
-  if(ds.pick!==undefined){ e.stopPropagation(); const s=BY[view.spot], p=s.photos[+ds.pick], k=s.id+"/"+p.f; if(st.picks[k]) delete st.picks[k]; else st.picks[k]=1; save(); t.classList.toggle("on",!!st.picks[k]); return; }
+  if(ds.pick!==undefined){ e.stopPropagation(); const [i,v]=ds.pick.split("|"); const s=BY[view.spot]; setPick(pk(s,s.photos[+i]),v); const sc=$("side").scrollTop; render(); $("side").scrollTop=sc; return; }
+  if(ds.shot){ const [id,i]=ds.shot.split("|"); openLb(id,+i); return; }
   if(ds.lb!==undefined){ openLb(view.spot,+ds.lb); return; }
   if(ds.back!==undefined){ view.spot=null; render(); return; }
   if(ds.open){ openSpot(ds.open); return; }
@@ -407,7 +433,7 @@ function lbShow(){
   $("lbImg").src="photos/"+p.f;
   $("lbT").textContent=`${s.n}. ${s.name}${p.s?" · "+p.s:""}`;
   $("lbM").textContent=[`${lbI+1} / ${s.photos.length}`,p.n,fmtTime(p.t),p.d!=null?`facing ${compass(p.d)} (${p.d}°)`:"",p.nogps?"no GPS, shown at spot pin":""].filter(Boolean).join(" · ");
-  $("lbHeart").classList.toggle("on",!!st.picks[s.id+"/"+p.f]);
+  const k=pk(s,p); $("lbFav").classList.toggle("on",st.picks[k]==="fav"); $("lbMaybe").classList.toggle("on",st.picks[k]==="maybe"); $("lbLabel").value=st.plabels[k]||"";
   $("lbMap").href=gmaps(p.lat??s.lat,p.lon??s.lon);
   $("lbStrip").innerHTML=s.photos.map((q,j)=>`<img loading="lazy" src="thumbs/${q.f}" data-j="${j}" class="${j===lbI?"on":""}">`).join("");
   const on=$("lbStrip").querySelector(".on"); if(on) on.scrollIntoView({block:"nearest",inline:"center"});
@@ -417,17 +443,19 @@ function lbStep(d){ lbI=(lbI+d+lbS.photos.length)%lbS.photos.length; lbShow(); }
 function lbClose(){ $("lb").classList.remove("open"); if(view.spot===lbS.id && view.tab==="spots") render(); }
 $("lbPrev").onclick=()=>lbStep(-1); $("lbNext").onclick=()=>lbStep(1); $("lbClose").onclick=lbClose;
 $("lbStrip").onclick=e=>{ const j=e.target.dataset.j; if(j!==undefined){ lbI=+j; lbShow(); } };
-$("lbHeart").onclick=()=>{ const p=lbS.photos[lbI],k=lbS.id+"/"+p.f; if(st.picks[k]) delete st.picks[k]; else st.picks[k]=1; save(); lbShow(); };
+$("lbFav").onclick=()=>{ setPick(pk(lbS,lbS.photos[lbI]),"fav"); lbShow(); };
+$("lbMaybe").onclick=()=>{ setPick(pk(lbS,lbS.photos[lbI]),"maybe"); lbShow(); };
+$("lbLabel").oninput=e=>{ const k=pk(lbS,lbS.photos[lbI]), v=e.target.value.trim(); if(v){ st.plabels[k]=e.target.value; if(!st.picks[k]) st.picks[k]="fav"; } else delete st.plabels[k]; save(); $("lbFav").classList.toggle("on",st.picks[k]==="fav"); $("lbMaybe").classList.toggle("on",st.picks[k]==="maybe"); };
 $("lbLocate").onclick=()=>{ const p=lbS.photos[lbI]; const id=lbS.id; lbClose(); if(view.spot!==id) openSpot(id);
   setTimeout(()=>{ const ll=[p.lat??lbS.lat,p.lon??lbS.lon]; map.flyTo(ll,19,{duration:.5}); L.popup().setLatLng(ll).setContent(`<img src="thumbs/${p.f}" style="width:160px;border-radius:4px;display:block">`).openOn(map); },650); };
-document.addEventListener("keydown",e=>{ if(!$("lb").classList.contains("open")) return;
-  if(e.key==="ArrowLeft") lbStep(-1); else if(e.key==="ArrowRight") lbStep(1); else if(e.key==="Escape") lbClose(); else if(e.key==="f"||e.key==="F") $("lbHeart").click(); });
+document.addEventListener("keydown",e=>{ if(!$("lb").classList.contains("open")) return; if(e.target.id==="lbLabel"){ if(e.key==="Escape"||e.key==="Enter") e.target.blur(); return; }
+  if(e.key==="ArrowLeft") lbStep(-1); else if(e.key==="ArrowRight") lbStep(1); else if(e.key==="Escape") lbClose(); else if(e.key==="f"||e.key==="F") $("lbFav").click(); else if(e.key==="c"||e.key==="C") $("lbMaybe").click(); });
 
 /* ---------- share / export / import ---------- */
 const enc = o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const dec = s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/")))));
 function merge(inc){ inc=Object.assign(blank(),inc);
-  Object.assign(st.marks,inc.marks); Object.assign(st.picks,inc.picks);
+  Object.assign(st.marks,inc.marks); Object.assign(st.picks,inc.picks); Object.assign(st.plabels,inc.plabels||{});
   for(const [k,v] of Object.entries(inc.notes||{})){ st.notes[k] = st.notes[k] && st.notes[k]!==v ? st.notes[k]+"\n— "+v : v; }
   ["d1","d2","d3"].forEach(k=>(inc.plan[k]||[]).forEach(id=>{ if(BY[id]&&!st.plan[k].includes(id)) st.plan[k].push(id); })); }
 function replaceWith(inc){ st=Object.assign(blank(),inc); }

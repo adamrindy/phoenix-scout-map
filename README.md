@@ -7,7 +7,8 @@ Open `index.html` through the GitHub Pages link. Double-clicking it locally may 
 ## What it does
 - One numbered pin per spot (deck order), colored by area. Click a pin to see its photos, notes and nearest spots.
 - Photo points: each scout photo plotted where it was taken. Click a dot to open it full size.
-- ★ Favorite / ? Considering for spots, ♥ Pick for individual photos, plus a notes box per spot.
+- ★ Favorite / ? Considering for whole locations, and for individual shots inside a location. Name a shot in the photo viewer (e.g. "steel stairs"). Marked shots show on the map and under each stop in the day plan.
+- A notes box per location.
 - Day plan: add spots to Day 1–3, reorder them, see rough distances and times between stops, and open each day's route in Google Maps for real drive times.
 - Measure distance: click points on the map to measure.
 - Marks are saved in each person's own browser. To share them, use **Copy share link** (it opens the map with your marks) or **Export marks** / **Import**.
