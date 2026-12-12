@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Phoenix Scout Map</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<style>
+:root{
+  --bg:#f6f4f0; --panel:#fffdfa; --ink:#1c1b19; --muted:#6f6b64; --line:#e4e0d8; --soft:#efece6;
+  --fav:#e8a500; --maybe:#3d3a35; --accent:#1c1b19;
+  --r:10px; --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:420px 1fr;grid-template-rows:auto 1fr;height:100vh}
+header{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.01em}
+header .sub{color:var(--muted);font-size:12.5px}
+.sun{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.sunday{font-size:11.5px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--bg);white-space:nowrap}
+.sunday b{font-weight:600}
+aside{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:11px 0;font-weight:600;color:var(--muted);border-bottom:2px solid transparent}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs .count{font-weight:500;color:var(--muted);margin-left:4px}
+.scroll{overflow:auto;flex:1;min-height:0}
+.tools{padding:12px 14px 8px;display:flex;flex-direction:column;gap:9px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:2}
+.search{width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;outline:none}
+.search:focus{border-color:#bdb6aa}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.group h3{margin:0;padding:12px 14px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:7px}
+.card{display:grid;grid-template-columns:74px 1fr auto;gap:11px;padding:9px 14px;border-bottom:1px solid var(--soft);cursor:pointer;align-items:center}
+.card:hover{background:#faf8f4}
+.card.sel{background:#f3efe7}
+.card img{width:74px;height:56px;object-fit:cover;border-radius:6px;background:var(--soft)}
+.card .nm{font-weight:600;font-size:13.5px;line-height:1.25}
+.card .meta{color:var(--muted);font-size:12px;margin-top:2px}
+.num{display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:50%;font-size:10.5px;font-weight:700;color:#fff;margin-right:6px;vertical-align:1px}
+.marks{display:flex;gap:4px}
+.mk{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#fff;display:grid;place-items:center;font-size:15px;line-height:1;color:#b8b2a7}
+.mk:hover{border-color:#c9c2b6}
+.mk.fav.on{background:var(--fav);border-color:var(--fav);color:#fff}
+.mk.maybe.on{background:var(--maybe);border-color:var(--maybe);color:#fff}
+.empty{padding:30px 18px;color:var(--muted);text-align:center}
+/* detail */
+.detail{padding:14px}
+.back{background:none;border:0;color:var(--muted);padding:0 0 10px;font-size:13px}
+.detail h2{margin:0 0 4px;font-size:19px;line-height:1.2}
+.tag{display:inline-block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:999px;background:var(--soft);color:#4b4740;margin-right:6px}
+.blurb{color:#3a3732;margin:10px 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 11px;font-size:12.5px;font-weight:550;display:inline-flex;gap:6px;align-items:center;text-decoration:none;color:var(--ink)}
+.btn:hover{border-color:#c9c2b6}
+.btn.fav.on{background:var(--fav);border-color:var(--fav);color:#fff}
+.btn.maybe.on{background:var(--maybe);border-color:var(--maybe);color:#fff}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.sm{padding:4px 8px;font-size:12px}
+.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px;font-weight:600}
+textarea.note{width:100%;min-height:60px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical;background:#fff}
+.near{display:flex;flex-direction:column}
+.near div{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:12.5px;cursor:pointer}
+.near div:hover .n{text-decoration:underline}
+.near .d{color:var(--muted);white-space:nowrap}
+.setlbl{font-size:12px;font-weight:600;margin:12px 0 6px;color:#4b4740}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.ph{position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--soft);cursor:zoom-in}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .heart{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.35);color:#fff;font-size:12px;display:grid;place-items:center;opacity:0;transition:opacity .12s}
+.ph:hover .heart,.ph .heart.on{opacity:1}
+.ph .heart.on{background:var(--fav)}
+.ph .nogps{position:absolute;left:4px;bottom:4px;font-size:9.5px;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:1px 5px}
+/* plan */
+.plan{padding:12px 14px 30px}
+.day{border:1px solid var(--line);border-radius:var(--r);margin-bottom:12px;background:#fff;overflow:hidden}
+.day .hd{display:flex;align-items:center;gap:4px 8px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--soft)}
+.day .hd b{font-size:13.5px}
+.day .hd .sw{width:12px;height:12px;border-radius:3px}
+.day .hd .sm{color:var(--muted);font-size:12px;flex-basis:100%;padding-left:20px}
+.stop{display:grid;grid-template-columns:22px 1fr auto;gap:8px;align-items:center;padding:7px 12px}
+.stop .nm{font-size:13px;font-weight:550;cursor:pointer}
+.stop .nm:hover{text-decoration:underline}
+.leg{padding:0 12px 0 42px;font-size:11.5px;color:var(--muted);position:relative}
+.leg:before{content:"";position:absolute;left:22px;top:-4px;bottom:-4px;border-left:2px dotted #cfc8bc}
+.sbtns{display:flex;gap:2px}
+.sbtns button{border:0;background:none;color:#9a948a;width:22px;height:22px;border-radius:5px}
+.sbtns button:hover{background:var(--soft);color:var(--ink)}
+.day .ft{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-top:1px solid var(--soft);font-size:12px;color:var(--muted);gap:8px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);padding:10px 12px}
+.foot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:6px;flex-wrap:wrap;background:var(--panel)}
+/* map */
+main{position:relative;min-height:0}
+#map{position:absolute;inset:0;background:#e9e6df}
+.mapctl{position:absolute;right:12px;top:12px;z-index:500;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.mapctl .btn{box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.btn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.measure{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;z-index:500;background:var(--ink);color:#fff;border-radius:999px;padding:8px 14px;font-size:12.5px;display:none;gap:10px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.measure button{background:none;border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:999px;padding:2px 9px;font-size:11.5px}
+.legend{position:absolute;left:12px;bottom:22px;z-index:500;background:rgba(255,253,250,.95);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:11.5px;display:flex;flex-direction:column;gap:3px}
+.legend span{display:flex;align-items:center;gap:6px}
+.pin{width:26px;height:26px;border-radius:50%;color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);position:relative;transition:transform .12s}
+.pin.sel{transform:scale(1.3);z-index:1000}
+.pin.dim{opacity:.25}
+.pin .b{position:absolute;right:-7px;top:-7px;width:16px;height:16px;border-radius:50%;font-size:10px;display:grid;place-items:center;border:1.5px solid #fff}
+.pin .b.fav{background:var(--fav)}
+.pin .b.maybe{background:var(--maybe)}
+.ref{width:22px;height:22px;border-radius:5px;background:#fff;border:1.5px solid #555;display:grid;place-items:center;font-size:12px}
+.leaflet-tooltip.lab{font:600 12px var(--font);padding:3px 7px;border-radius:6px}
+/* lightbox */
+.lb{position:fixed;inset:0;background:#141311;z-index:3000;display:none;flex-direction:column}
+.lb.open{display:flex}
+.lb .top{display:flex;align-items:center;gap:12px;padding:12px 16px;color:#eee}
+.lb .top .t{font-weight:600}
+.lb .top .m{color:#aaa;font-size:12.5px}
+.lb .top .sp{flex:1}
+.lb .top .btn{background:transparent;color:#eee;border-color:#555}
+.lb .top .btn.on{background:var(--fav);border-color:var(--fav);color:#fff}
+.lb .stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+.lb img{max-width:calc(100% - 120px);max-height:100%;object-fit:contain;border-radius:4px}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;border:1px solid #555;background:rgba(0,0,0,.3);color:#fff;font-size:20px}
+.lb .prev{left:14px}.lb .next{right:14px}
+.lb .strip{display:flex;gap:4px;overflow-x:auto;padding:10px 16px 14px}
+.lb .strip img{height:54px;width:72px;object-fit:cover;border-radius:4px;opacity:.5;cursor:pointer;max-width:none}
+.lb .strip img.on{opacity:1;outline:2px solid #fff}
+.banner{background:#fff6dc;border-bottom:1px solid #f0dc9c;padding:10px 14px;font-size:12.5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:4000;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto 48vh 1fr;height:auto;min-height:100vh}
+  main{grid-row:2;height:48vh}
+  aside{grid-row:3;border-right:0;border-top:1px solid var(--line)}
+  .sun{display:none}
+  .legend{display:none}
+  .lb img{max-width:100%}
+  .lb .nav{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>Phoenix Location Scout</h1>
+      <div class="sub" id="sub"></div>
+    </div>
+    <div class="sun" id="sun"></div>
+  </header>
+  <aside>
+    <div id="banner"></div>
+    <div class="tabs">
+      <button id="tabSpots" class="on">Spots <span class="count" id="cSpots"></span></button>
+      <button id="tabPlan">Day plan <span class="count" id="cPlan"></span></button>
+    </div>
+    <div class="scroll" id="side"></div>
+    <div class="foot">
+      <button class="btn sm" id="shareLink">Copy share link</button>
+      <button class="btn sm" id="exportBtn">Export marks</button>
+      <label class="btn sm" style="cursor:pointer">Import<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+    </div>
+  </aside>
+  <main>
+    <div id="map"></div>
+    <div class="mapctl">
+      <button class="btn" id="allPts">Show all photo points</button>
+      <button class="btn" id="measureBtn">Measure distance</button>
+      <button class="btn" id="fitBtn">Fit all spots</button>
+    </div>
+    <div class="measure" id="measureBar"><span id="measureTxt">Click the map to add points</span><button id="measureClear">Clear</button><button id="measureDone">Done</button></div>
+    <div class="legend" id="legend"></div>
+  </main>
+</div>
+
+<div class="lb" id="lb">
+  <div class="top">
+    <div><div class="t" id="lbT"></div><div class="m" id="lbM"></div></div>
+    <div class="sp"></div>
+    <button class="btn" id="lbHeart">♥ Pick</button>
+    <a class="btn" id="lbMap" target="_blank" rel="noopener">Google Maps</a>
+    <button class="btn" id="lbLocate">Show on map</button>
+    <button class="btn" id="lbClose">Close ✕</button>
+  </div>
+  <div class="stage">
+    <button class="nav prev" id="lbPrev">‹</button>
+    <img id="lbImg" alt="">
+    <button class="nav next" id="lbNext">›</button>
+  </div>
+  <div class="strip" id="lbStrip"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+const DATA = window.SCOUT;
+const SPOTS = DATA.spots;
+SPOTS.forEach((s,i)=>{ s.n=i+1; });
+const BY = Object.fromEntries(SPOTS.map(s=>[s.id,s]));
+const AREAS = [...new Set(SPOTS.map(s=>s.area))];
+const COLORS = {"Tempe":"#d1495b","ASU":"#8c1d40","Scottsdale":"#00798c","Downtown Phoenix":"#30638e","Midtown Phoenix":"#6a4c93","Mesa":"#e07a1f","Gilbert":"#3b8b5a"};
+const DAYS = DATA.days.filter(d=>d.label.startsWith("Day"));
+const DAYCOL = ["#1c1b19","#c0392b","#2471a3"];
+const KEY = "phx-ss27-scout-v1";
+
+/* ---------- state ---------- */
+const blank = ()=>({marks:{},notes:{},picks:{},plan:{d1:[],d2:[],d3:[]}});
+let st = blank();
+try{ const raw = localStorage.getItem(KEY); if(raw) st = Object.assign(blank(), JSON.parse(raw)); }catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+
+let view = {tab:"spots", spot:null, q:"", areas:new Set(), markFilter:"all"};
+
+/* ---------- utils ---------- */
+const $ = id=>document.getElementById(id);
+const esc = s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function miles(a,b){ const R=3958.8,r=Math.PI/180; const dLa=(b.lat-a.lat)*r,dLo=(b.lon-a.lon)*r;
+  const x=Math.sin(dLa/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+function driveMin(mi){ const road=mi*1.35; const m = road<=4 ? road/20*60 : 4/20*60+(road-4)/42*60; return Math.max(3,Math.round(m+(mi<0.25?0:4))); }
+const fmtMi = mi=> mi<0.2 ? `${Math.round(mi*5280/10)*10} ft` : `${mi.toFixed(mi<10?1:0)} mi`;
+function legTxt(a,b){ const mi=miles(a,b); return mi<0.6 ? `${fmtMi(mi)} · ~${Math.max(1,Math.round(mi*20))} min walk` : `${fmtMi(mi)} · ~${driveMin(mi)} min drive`; }
+function gmaps(lat,lon){ return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`; }
+function route(ids){ const p=ids.map(id=>BY[id]); if(p.length<2) return p.length?gmaps(p[0].lat,p[0].lon):"#";
+  const o=p[0],d=p[p.length-1],w=p.slice(1,-1).map(s=>`${s.lat},${s.lon}`).join("|");
+  return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}${w?`&waypoints=${encodeURIComponent(w)}`:""}&travelmode=driving`; }
+function compass(d){ if(d==null) return ""; return ["N","NE","E","SE","S","SW","W","NW"][Math.round(((d%360)+360)%360/45)%8]; }
+function fmtTime(t){ if(!t) return ""; const m=t.match(/(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/); if(!m) return t;
+  const d=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]); return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})+" · "+d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}); }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),1800); }
+function inDay(id){ return ["d1","d2","d3"].filter(k=>st.plan[k].includes(id)); }
+
+/* ---------- header ---------- */
+$("sub").textContent = `${SPOTS.length} spots · ${SPOTS.reduce((a,s)=>a+s.photos.length,0).toLocaleString()} scout photos · Tech scout Feb 9 · Shoot Feb 10–12, 2027`;
+$("sun").innerHTML = DATA.days.map(d=>`<span class="sunday" title="Golden hour: until ${d.goldenAmEnd} and from ${d.goldenPmStart}"><b>${esc(d.label)}</b> ${esc(d.date)} · ☀ ${d.sunrise}–${d.sunset}</span>`).join("");
+$("legend").innerHTML = AREAS.map(a=>`<span><i class="dot" style="background:${COLORS[a]}"></i>${esc(a)}</span>`).join("")+`<span style="margin-top:4px"><i class="dot" style="background:var(--fav)"></i>Favorite</span><span><i class="dot" style="background:var(--maybe)"></i>Considering</span>`;
+
+/* ---------- map ---------- */
+const map = L.map("map",{preferCanvas:true,zoomControl:true}).setView([33.45,-111.95],11);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
+  maxZoom:20, subdomains:"abcd",
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+}).addTo(map);
+DATA.ref.forEach(r=>L.marker([r.lat,r.lon],{icon:L.divIcon({className:"",html:'<div class="ref">✈</div>',iconSize:[22,22]})}).bindTooltip(r.name,{className:"lab"}).addTo(map));
+const markers = {};
+SPOTS.forEach(s=>{
+  const m = L.marker([s.lat,s.lon],{icon:pinIcon(s),riseOnHover:true}).addTo(map);
+  m.bindTooltip(`${s.n}. ${s.name}`,{className:"lab",direction:"top",offset:[0,-14]});
+  m.on("click",()=>openSpot(s.id,true));
+  markers[s.id]=m;
+});
+function pinIcon(s){
+  const mk=st.marks[s.id]; const sel=view.spot===s.id; const dim=!matches(s);
+  const badge = mk==="fav"?'<span class="b fav">★</span>':mk==="maybe"?'<span class="b maybe">?</span>':"";
+  return L.divIcon({className:"",iconSize:[26,26],iconAnchor:[13,13],
+    html:`<div class="pin${sel?" sel":""}${dim?" dim":""}" style="background:${COLORS[s.area]}">${s.n}${badge}</div>`});
+}
+function refreshPins(){ SPOTS.forEach(s=>{ markers[s.id].setIcon(pinIcon(s)); markers[s.id].setZIndexOffset(view.spot===s.id?1000:(st.marks[s.id]?500:0)); }); }
+function fitAll(){ map.fitBounds(L.latLngBounds(SPOTS.map(s=>[s.lat,s.lon])).pad(.08)); }
+fitAll();
+
+let ptLayer = L.layerGroup().addTo(map), allPts=false;
+function drawPoints(){
+  ptLayer.clearLayers();
+  const list = allPts ? SPOTS : (view.spot?[BY[view.spot]]:[]);
+  list.forEach(s=>s.photos.forEach((p,i)=>{ if(p.nogps) return;
+    const c=L.circleMarker([p.lat,p.lon],{radius:allPts&&view.spot!==s.id?3:5,color:"#fff",weight:1,fillColor:COLORS[s.area],fillOpacity:.9});
+    c.on("click",()=>openLb(s.id,i)); c.bindTooltip(`${s.name} · ${p.n}`); ptLayer.addLayer(c); }));
+}
+$("allPts").onclick=()=>{ allPts=!allPts; $("allPts").classList.toggle("on",allPts); $("allPts").textContent=allPts?"Hide all photo points":"Show all photo points"; drawPoints(); };
+$("fitBtn").onclick=fitAll;
+
+let routeLayer = L.layerGroup().addTo(map);
+function drawRoutes(){
+  routeLayer.clearLayers();
+  ["d1","d2","d3"].forEach((k,di)=>{ const pts=st.plan[k].map(id=>[BY[id].lat,BY[id].lon]);
+    if(pts.length>1) routeLayer.addLayer(L.polyline(pts,{color:DAYCOL[di],weight:3,opacity:.75,dashArray:"6 6"})); });
+}
+
+/* measure */
+let measuring=false, mPts=[], mLayer=L.layerGroup().addTo(map);
+function mDraw(){ mLayer.clearLayers(); if(!mPts.length){ $("measureTxt").textContent="Click the map or pins to add points"; return; }
+  mPts.forEach(p=>mLayer.addLayer(L.circleMarker(p,{radius:5,color:"#1c1b19",fillColor:"#fff",fillOpacity:1,weight:2})));
+  if(mPts.length>1) mLayer.addLayer(L.polyline(mPts,{color:"#1c1b19",weight:2.5}));
+  let tot=0; for(let i=1;i<mPts.length;i++) tot+=miles({lat:mPts[i-1].lat,lon:mPts[i-1].lng},{lat:mPts[i].lat,lon:mPts[i].lng});
+  $("measureTxt").textContent = mPts.length<2 ? "Add another point" : `Straight line: ${fmtMi(tot)} (${(tot*1.609).toFixed(2)} km) · ~${tot<0.6?Math.max(1,Math.round(tot*20))+" min walk":driveMin(tot)+" min drive"}`;
+}
+function setMeasure(on){ measuring=on; $("measureBtn").classList.toggle("on",on); $("measureBar").style.display=on?"flex":"none"; if(!on){mPts=[];mDraw();} else mDraw(); map.getContainer().style.cursor=on?"crosshair":""; }
+$("measureBtn").onclick=()=>setMeasure(!measuring);
+$("measureDone").onclick=()=>setMeasure(false);
+$("measureClear").onclick=()=>{mPts=[];mDraw();};
+map.on("click",e=>{ if(measuring){ mPts.push(e.latlng); mDraw(); } });
+SPOTS.forEach(s=>markers[s.id].on("click",e=>{ if(measuring){ mPts.push(L.latLng(s.lat,s.lon)); mDraw(); } }));
+
+/* ---------- filtering ---------- */
+function matches(s){
+  if(view.areas.size && !view.areas.has(s.area)) return false;
+  const mk=st.marks[s.id]||"none";
+  if(view.markFilter!=="all" && mk!==view.markFilter) return false;
+  const q=view.q.trim().toLowerCase();
+  if(q){ const hay=[s.name,s.area,s.tag,s.blurb,st.notes[s.id]||"",...s.photos.map(p=>p.n)].join(" ").toLowerCase();
+    if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
+  return true;
+}
+
+/* ---------- side panel ---------- */
+function render(){
+  $("tabSpots").classList.toggle("on",view.tab==="spots"); $("tabPlan").classList.toggle("on",view.tab==="plan");
+  const nf=Object.values(st.marks).filter(v=>v==="fav").length, nm=Object.values(st.marks).filter(v=>v==="maybe").length;
+  $("cSpots").textContent = nf||nm ? `★${nf} ?${nm}` : SPOTS.length;
+  const np=st.plan.d1.length+st.plan.d2.length+st.plan.d3.length; $("cPlan").textContent=np||"";
+  if(view.tab==="plan") renderPlan(); else if(view.spot) renderDetail(); else renderList();
+  refreshPins(); drawPoints(); drawRoutes();
+}
+function markBtns(id,cls="mk"){
+  const mk=st.marks[id];
+  return `<span class="marks"><button class="${cls} fav ${mk==="fav"?"on":""}" data-mark="fav" data-id="${id}" title="Favorite">★</button><button class="${cls} maybe ${mk==="maybe"?"on":""}" data-mark="maybe" data-id="${id}" title="Considering">?</button></span>`;
+}
+function renderList(){
+  const side=$("side"); const keep=side.querySelector(".search")===document.activeElement;
+  const list=SPOTS.filter(matches);
+  let h=`<div class="tools"><input class="search" id="q" placeholder="Search spots, notes, features (lawn, stairs, brick…)" value="${esc(view.q)}">
+  <div class="chips">${AREAS.map(a=>`<button class="chip ${view.areas.has(a)?"on":""}" data-area="${esc(a)}"><i class="dot" style="background:${COLORS[a]}"></i>${esc(a)}</button>`).join("")}</div>
+  <div class="chips">${[["all","All"],["fav","★ Favorites"],["maybe","? Considering"],["none","Unmarked"]].map(([k,l])=>`<button class="chip ${view.markFilter===k?"on":""}" data-mf="${k}">${l}</button>`).join("")}</div></div>`;
+  if(!list.length) h+=`<div class="empty">No spots match.</div>`;
+  AREAS.forEach(a=>{ const g=list.filter(s=>s.area===a); if(!g.length) return;
+    h+=`<div class="group"><h3><i class="dot" style="background:${COLORS[a]}"></i>${esc(a)} · ${g.length}</h3>`;
+    g.forEach(s=>{ const d=inDay(s.id).map(k=>"D"+k[1]).join(" ");
+      h+=`<div class="card ${view.spot===s.id?"sel":""}" data-open="${s.id}"><img loading="lazy" src="thumbs/${s.photos[0].f}" alt="">
+      <div><div class="nm"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span>${esc(s.name)}</div>
+      <div class="meta">${esc(s.tag)} · ${s.photos.length} photos${d?` · <b>${d}</b>`:""}${st.notes[s.id]?" · ✎":""}</div></div>${markBtns(s.id)}</div>`; });
+    h+=`</div>`; });
+  side.innerHTML=h;
+  const q=$("q"); q.oninput=()=>{ view.q=q.value; renderListKeepFocus(); };
+  if(keep){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); }
+}
+function renderListKeepFocus(){ const pos=$("q").selectionStart; renderList(); refreshPins(); const q=$("q"); q.focus(); q.setSelectionRange(pos,pos); }
+function renderDetail(){
+  const s=BY[view.spot]; const near=SPOTS.filter(o=>o.id!==s.id).map(o=>({o,mi:miles(s,o)})).sort((a,b)=>a.mi-b.mi).slice(0,6);
+  const sets=[...new Set(s.photos.map(p=>p.s))];
+  let h=`<div class="detail"><button class="back" data-back>← All spots</button>
+  <div><span class="num" style="background:${COLORS[s.area]}">${s.n}</span><span class="tag">${esc(s.area)}</span><span class="tag">${esc(s.tag)}</span></div>
+  <h2 style="margin-top:8px">${esc(s.name)}</h2><div class="blurb">${esc(s.blurb)}</div>
+  <div class="row"><button class="btn fav ${st.marks[s.id]==="fav"?"on":""}" data-mark="fav" data-id="${s.id}">★ Favorite</button>
+  <button class="btn maybe ${st.marks[s.id]==="maybe"?"on":""}" data-mark="maybe" data-id="${s.id}">? Considering</button>
+  <a class="btn" href="${gmaps(s.lat,s.lon)}" target="_blank" rel="noopener">Google Maps ↗</a></div>
+  <div class="row" style="margin-top:0">${DAYS.map((d,i)=>{const k="d"+(i+1),on=st.plan[k].includes(s.id);return `<button class="btn sm ${on?"dark":""}" data-addday="${k}" data-id="${s.id}">${on?"✓ ":"+ "}${esc(d.label)} · ${esc(d.date)}</button>`}).join("")}</div>
+  <div class="lbl">Notes</div><textarea class="note" id="note" placeholder="Permits, light direction, best frames, who to call…">${esc(st.notes[s.id]||"")}</textarea>
+  <div class="lbl">Nearest spots</div><div class="near">${near.map(({o,mi})=>`<div data-open="${o.id}"><span class="n"><span class="num" style="background:${COLORS[o.area]}">${o.n}</span>${esc(o.name)}</span><span class="d">${legTxt(s,o)}</span></div>`).join("")}</div>
+  <div class="lbl">Photos · ${s.photos.length}</div>`;
+  sets.forEach(set=>{ if(set) h+=`<div class="setlbl">${esc(set)}</div>`;
+    h+=`<div class="grid">`+s.photos.map((p,i)=>p.s!==set?"":`<div class="ph" data-lb="${i}"><img loading="lazy" src="thumbs/${p.f}" alt="${esc(p.n)}"><button class="heart ${st.picks[s.id+"/"+p.f]?"on":""}" data-pick="${i}" title="Pick this photo">♥</button>${p.nogps?'<span class="nogps">no GPS</span>':""}</div>`).join("")+`</div>`; });
+  h+=`</div>`; $("side").innerHTML=h;
+  $("note").oninput=e=>{ const v=e.target.value; if(v.trim()) st.notes[s.id]=v; else delete st.notes[s.id]; save(); };
+}
+function renderPlan(){
+  let h=`<div class="plan"><div class="hint" style="padding:0 0 10px">Add spots from a spot's page with the + Day buttons. Times are rough straight-line estimates; open the route in Google Maps for real drive times.</div>`;
+  DAYS.forEach((d,i)=>{ const k="d"+(i+1), ids=st.plan[k]; let tot=0,mins=0;
+    h+=`<div class="day"><div class="hd"><span class="sw" style="background:${DAYCOL[i]}"></span><b>${esc(d.label)} · ${esc(d.date)}</b><span class="sm">☀ ${d.sunrise} – ${d.sunset} · golden hr from ${d.goldenPmStart}</span></div>`;
+    if(!ids.length) h+=`<div class="hint">No spots yet.</div>`;
+    ids.forEach((id,j)=>{ const s=BY[id];
+      if(j>0){ const a=BY[ids[j-1]], mi=miles(a,s); tot+=mi; mins+= mi<0.6?Math.max(1,Math.round(mi*20)):driveMin(mi); h+=`<div class="leg">${legTxt(a,s)}</div>`; }
+      h+=`<div class="stop"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span><span class="nm" data-open="${id}">${esc(s.name)}${st.marks[id]==="fav"?" ★":st.marks[id]==="maybe"?" ?":""}</span>
+      <span class="sbtns"><button data-mv="${k}|${j}|-1" title="Move up">↑</button><button data-mv="${k}|${j}|1" title="Move down">↓</button><button data-rm="${k}|${j}" title="Remove">✕</button></span></div>`; });
+    h+=`<div class="ft"><span>${ids.length} stops${ids.length>1?` · ${fmtMi(tot)} · ~${mins} min moving`:""}</span>${ids.length?`<a class="btn sm" href="${route(ids)}" target="_blank" rel="noopener">Open route in Google Maps ↗</a>`:""}</div></div>`; });
+  const fav=SPOTS.filter(s=>st.marks[s.id]==="fav"&&!inDay(s.id).length);
+  if(fav.length) h+=`<div class="lbl" style="margin-top:6px">Favorites not scheduled yet</div>`+fav.map(s=>`<div class="stop"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span><span class="nm" data-open="${s.id}">${esc(s.name)}</span><span class="sbtns">${DAYS.map((d,i)=>`<button data-addday="d${i+1}" data-id="${s.id}" title="Add to ${esc(d.label)}" style="width:auto;padding:0 6px;font-size:11px">+D${i+1}</button>`).join("")}</span></div>`).join("");
+  h+=`</div>`; $("side").innerHTML=h;
+}
+
+/* ---------- actions ---------- */
+function openSpot(id,fromMap){
+  if(measuring && fromMap) return;
+  view.spot=id; view.tab="spots"; render(); $("side").scrollTop=0;
+  const s=BY[id]; const b=L.latLngBounds(s.photos.filter(p=>!p.nogps).map(p=>[p.lat,p.lon]));
+  if(b.isValid()) map.flyToBounds(b.pad(.35),{maxZoom:18,duration:.6}); else map.flyTo([s.lat,s.lon],17);
+}
+document.addEventListener("click",e=>{
+  const t=e.target.closest("[data-mark],[data-open],[data-back],[data-area],[data-mf],[data-addday],[data-mv],[data-rm],[data-pick],[data-lb]"); if(!t) return;
+  const ds=t.dataset;
+  if(ds.mark){ e.stopPropagation(); const id=ds.id; st.marks[id]=st.marks[id]===ds.mark?undefined:ds.mark; if(!st.marks[id]) delete st.marks[id]; save();
+    const keepScroll=$("side").scrollTop; render(); $("side").scrollTop=keepScroll; return; }
+  if(ds.pick!==undefined){ e.stopPropagation(); const s=BY[view.spot], p=s.photos[+ds.pick], k=s.id+"/"+p.f; if(st.picks[k]) delete st.picks[k]; else st.picks[k]=1; save(); t.classList.toggle("on",!!st.picks[k]); return; }
+  if(ds.lb!==undefined){ openLb(view.spot,+ds.lb); return; }
+  if(ds.back!==undefined){ view.spot=null; render(); return; }
+  if(ds.open){ openSpot(ds.open); return; }
+  if(ds.area){ view.areas.has(ds.area)?view.areas.delete(ds.area):view.areas.add(ds.area); render(); return; }
+  if(ds.mf){ view.markFilter=ds.mf; render(); return; }
+  if(ds.addday){ const a=st.plan[ds.addday]; const i=a.indexOf(ds.id); if(i>=0) a.splice(i,1); else a.push(ds.id); save(); const sc=$("side").scrollTop; render(); $("side").scrollTop=sc; if(i<0) toast("Added to "+DAYS[+ds.addday[1]-1].label); return; }
+  if(ds.mv){ const [k,j,dir]=ds.mv.split("|"); const a=st.plan[k], i=+j, n=i+ +dir; if(n<0||n>=a.length) return; [a[i],a[n]]=[a[n],a[i]]; save(); render(); return; }
+  if(ds.rm){ const [k,j]=ds.rm.split("|"); st.plan[k].splice(+j,1); save(); render(); return; }
+});
+$("tabSpots").onclick=()=>{ view.tab="spots"; render(); };
+$("tabPlan").onclick=()=>{ view.tab="plan"; render(); };
+
+/* ---------- lightbox ---------- */
+let lbS=null,lbI=0;
+function openLb(id,i){ lbS=BY[id]; lbI=i; $("lb").classList.add("open"); lbShow(); }
+function lbShow(){
+  const s=lbS,p=s.photos[lbI];
+  $("lbImg").src="photos/"+p.f;
+  $("lbT").textContent=`${s.n}. ${s.name}${p.s?" · "+p.s:""}`;
+  $("lbM").textContent=[`${lbI+1} / ${s.photos.length}`,p.n,fmtTime(p.t),p.d!=null?`facing ${compass(p.d)} (${p.d}°)`:"",p.nogps?"no GPS, shown at spot pin":""].filter(Boolean).join(" · ");
+  $("lbHeart").classList.toggle("on",!!st.picks[s.id+"/"+p.f]);
+  $("lbMap").href=gmaps(p.lat??s.lat,p.lon??s.lon);
+  $("lbStrip").innerHTML=s.photos.map((q,j)=>`<img loading="lazy" src="thumbs/${q.f}" data-j="${j}" class="${j===lbI?"on":""}">`).join("");
+  const on=$("lbStrip").querySelector(".on"); if(on) on.scrollIntoView({block:"nearest",inline:"center"});
+  [lbI-1,lbI+1].forEach(j=>{ if(s.photos[j]) (new Image()).src="photos/"+s.photos[j].f; });
+}
+function lbStep(d){ lbI=(lbI+d+lbS.photos.length)%lbS.photos.length; lbShow(); }
+function lbClose(){ $("lb").classList.remove("open"); if(view.spot===lbS.id && view.tab==="spots") render(); }
+$("lbPrev").onclick=()=>lbStep(-1); $("lbNext").onclick=()=>lbStep(1); $("lbClose").onclick=lbClose;
+$("lbStrip").onclick=e=>{ const j=e.target.dataset.j; if(j!==undefined){ lbI=+j; lbShow(); } };
+$("lbHeart").onclick=()=>{ const p=lbS.photos[lbI],k=lbS.id+"/"+p.f; if(st.picks[k]) delete st.picks[k]; else st.picks[k]=1; save(); lbShow(); };
+$("lbLocate").onclick=()=>{ const p=lbS.photos[lbI]; const id=lbS.id; lbClose(); if(view.spot!==id) openSpot(id);
+  setTimeout(()=>{ const ll=[p.lat??lbS.lat,p.lon??lbS.lon]; map.flyTo(ll,19,{duration:.5}); L.popup().setLatLng(ll).setContent(`<img src="thumbs/${p.f}" style="width:160px;border-radius:4px;display:block">`).openOn(map); },650); };
+document.addEventListener("keydown",e=>{ if(!$("lb").classList.contains("open")) return;
+  if(e.key==="ArrowLeft") lbStep(-1); else if(e.key==="ArrowRight") lbStep(1); else if(e.key==="Escape") lbClose(); else if(e.key==="f"||e.key==="F") $("lbHeart").click(); });
+
+/* ---------- share / export / import ---------- */
+const enc = o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const dec = s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/")))));
+function merge(inc){ inc=Object.assign(blank(),inc);
+  Object.assign(st.marks,inc.marks); Object.assign(st.picks,inc.picks);
+  for(const [k,v] of Object.entries(inc.notes||{})){ st.notes[k] = st.notes[k] && st.notes[k]!==v ? st.notes[k]+"\n— "+v : v; }
+  ["d1","d2","d3"].forEach(k=>(inc.plan[k]||[]).forEach(id=>{ if(BY[id]&&!st.plan[k].includes(id)) st.plan[k].push(id); })); }
+function replaceWith(inc){ st=Object.assign(blank(),inc); }
+$("shareLink").onclick=async()=>{
+  const url=location.href.split("#")[0]+"#marks="+enc(st);
+  try{ await navigator.clipboard.writeText(url); toast(url.length>7000?"Link copied (it's long; Export may be safer)":"Share link copied"); }
+  catch(e){ prompt("Copy this link:",url); }
+};
+$("exportBtn").onclick=()=>{
+  const blob=new Blob([JSON.stringify(st,null,2)],{type:"application/json"}); const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download=`phoenix-scout-marks-${new Date().toISOString().slice(0,10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+};
+$("importFile").onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
+  try{ const inc=JSON.parse(await f.text()); showBanner(inc,`marks from ${f.name}`); }catch(err){ toast("That file isn't a marks export"); } e.target.value=""; };
+function showBanner(inc,src){
+  const n=Object.keys(inc.marks||{}).length;
+  $("banner").innerHTML=`<div class="banner"><span>Load ${esc(src)} (${n} marked spots)?</span><button class="btn sm dark" id="bMerge">Merge with mine</button><button class="btn sm" id="bRep">Replace mine</button><button class="btn sm" id="bNo">Ignore</button></div>`;
+  const done=()=>{ $("banner").innerHTML=""; history.replaceState(null,"",location.pathname+location.search); save(); render(); };
+  $("bMerge").onclick=()=>{ merge(inc); done(); toast("Merged"); };
+  $("bRep").onclick=()=>{ replaceWith(inc); done(); toast("Replaced"); };
+  $("bNo").onclick=done;
+}
+const hm=location.hash.match(/marks=([^&]+)/);
+if(hm){ try{ const inc=dec(hm[1]); if(!Object.keys(st.marks).length && !st.plan.d1.length && !st.plan.d2.length && !st.plan.d3.length){ replaceWith(inc); save(); history.replaceState(null,"",location.pathname+location.search); toast("Loaded shared marks"); } else showBanner(inc,"marks from a shared link"); }catch(e){} }
+
+render();
+})();
+</script>
+</body>
+</html>
