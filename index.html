@@ -7,7 +7,7 @@
 <title>Phoenix Scout Map</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script src="data.js"></script>
+<script src="data.js?v=2"></script>
 <style>
 :root{
   --bg:#f6f4f0; --panel:#fffdfa; --ink:#1c1b19; --muted:#6f6b64; --line:#e4e0d8; --soft:#efece6;
@@ -253,7 +253,7 @@ const SPOTS = DATA.spots;
 SPOTS.forEach((s,i)=>{ s.n=i+1; });
 const BY = Object.fromEntries(SPOTS.map(s=>[s.id,s]));
 const AREAS = [...new Set(SPOTS.map(s=>s.area))];
-const COLORS = {"Tempe":"#d1495b","ASU":"#8c1d40","Scottsdale":"#00798c","Downtown Phoenix":"#30638e","Midtown Phoenix":"#6a4c93","Mesa":"#e07a1f","Gilbert":"#3b8b5a"};
+const COLORS = {"Tempe":"#d1495b","ASU":"#8c1d40","Scottsdale":"#00798c","Downtown Phoenix":"#30638e","Midtown Phoenix":"#6a4c93","Mesa":"#e07a1f","Gilbert":"#3b8b5a","Arcadia":"#4b5563"};
 const DAYS = DATA.days.filter(d=>d.label.startsWith("Day"));
 const DAYCOL = ["#1c1b19","#c0392b","#2471a3"];
 const KEY = "phx-ss27-scout-v1";
@@ -290,7 +290,7 @@ function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("sho
 function inDay(id){ return ["d1","d2","d3"].filter(k=>st.plan[k].includes(id)); }
 
 /* ---------- header ---------- */
-$("sub").textContent = `${SPOTS.length} spots · ${SPOTS.reduce((a,s)=>a+s.photos.length,0).toLocaleString()} scout photos · Tech scout Feb 9 · Shoot Feb 10–12, 2027`;
+$("sub").textContent = `${SPOTS.filter(s=>!s.approx).length} spots · ${SPOTS.reduce((a,s)=>a+s.photos.length,0).toLocaleString()} scout photos · Tech scout Feb 9 · Shoot Feb 10–12, 2027`;
 $("sun").innerHTML = DATA.days.map(d=>`<span class="sunday" title="Golden hour: until ${d.goldenAmEnd} and from ${d.goldenPmStart}"><b>${esc(d.label)}</b> ${esc(d.date)} · ☀ ${d.sunrise}–${d.sunset}</span>`).join("");
 $("legend").innerHTML = AREAS.map(a=>`<span><i class="dot" style="background:${COLORS[a]}"></i>${esc(a)}</span>`).join("")+`<span style="margin-top:4px"><i class="dot" style="background:var(--fav)"></i>Favorite</span><span><i class="dot" style="background:var(--maybe)"></i>Considering</span>`;
 
@@ -307,6 +307,7 @@ SPOTS.forEach(s=>{
   m.bindTooltip(`${s.n}. ${s.name}`,{className:"lab",direction:"top",offset:[0,-14]});
   m.on("click",()=>openSpot(s.id,true));
   markers[s.id]=m;
+  if(s.approx) L.circle([s.lat,s.lon],{radius:1300,color:COLORS[s.area],weight:2,dashArray:"6 6",fillOpacity:.08,interactive:false}).addTo(map);
 });
 function pinIcon(s){
   const mk=st.marks[s.id]; const sel=view.spot===s.id; const dim=!matches(s);
@@ -388,9 +389,9 @@ function renderList(){
   AREAS.forEach(a=>{ const g=list.filter(s=>s.area===a); if(!g.length) return;
     h+=`<div class="group"><h3><i class="dot" style="background:${COLORS[a]}"></i>${esc(a)} · ${g.length}</h3>`;
     g.forEach(s=>{ const d=inDay(s.id).map(k=>"D"+k[1]).join(" ");
-      h+=`<div class="card ${view.spot===s.id?"sel":""}" data-open="${s.id}"><img loading="lazy" src="thumbs/${s.photos[0].f}" alt="">
+      h+=`<div class="card ${view.spot===s.id?"sel":""}" data-open="${s.id}">${s.photos.length?`<img loading="lazy" src="thumbs/${s.photos[0].f}" alt="">`:`<div style="width:64px;display:grid;place-items:center;color:#6b6b67;font-size:22px" aria-hidden="true">⌂</div>`}
       <div><div class="nm"><span class="num" style="background:${COLORS[s.area]}">${s.n}</span>${esc(s.name)}</div>
-      <div class="meta">${esc(s.tag)} · ${s.photos.length} photos${d?` · <b>${d}</b>`:""}${(()=>{const sh=shotsOf(s),f=sh.filter(x=>x.m==="fav").length,m=sh.length-f;return (f?` · <b style="color:#b07d00">★${f}</b>`:"")+(m?` · ?${m}`:"")+(sh.length?" shots":"")})()}${st.notes[s.id]?" · ✎":""}</div></div>${markBtns(s.id)}</div>`; });
+      <div class="meta">${esc(s.tag)} · ${s.approx?"general area only":s.photos.length+" photos"}${d?` · <b>${d}</b>`:""}${(()=>{const sh=shotsOf(s),f=sh.filter(x=>x.m==="fav").length,m=sh.length-f;return (f?` · <b style="color:#b07d00">★${f}</b>`:"")+(m?` · ?${m}`:"")+(sh.length?" shots":"")})()}${st.notes[s.id]?" · ✎":""}</div></div>${markBtns(s.id)}</div>`; });
     h+=`</div>`; });
   side.innerHTML=h;
   const q=$("q"); q.oninput=()=>{ view.q=q.value; renderListKeepFocus(); };
@@ -408,9 +409,9 @@ function renderDetail(){
   <a class="btn" href="${gmaps(s.lat,s.lon)}" target="_blank" rel="noopener">Google Maps ↗</a></div>
   <div class="row" style="margin-top:0">${DAYS.map((d,i)=>{const k="d"+(i+1),on=st.plan[k].includes(s.id);return `<button class="btn sm ${on?"dark":""}" data-addday="${k}" data-id="${s.id}">${on?"✓ ":"+ "}${esc(d.label)} · ${esc(d.date)}</button>`}).join("")}</div>
   <div class="lbl">Notes</div><textarea class="note" id="note" placeholder="Permits, light direction, best frames, who to call…">${esc(st.notes[s.id]||"")}</textarea>
-  ${(()=>{const sh=shotsOf(s); if(!sh.length) return `<div class="lbl">Shots at this location</div><div class="hint" style="padding:0">Mark individual photos below with ★ or ? to plan specific setups here.</div>`; let prev=null; return `<div class="lbl">Shots at this location · ${sh.length}</div><div class="shots">`+sh.map(x=>{const here={lat:x.p.lat??s.lat,lon:x.p.lon??s.lon}; const d=prev?fmtMi(miles(prev,here))+" from last":""; prev=here; return `<div class="shot" data-lb="${x.i}"><img loading="lazy" src="thumbs/${x.p.f}" alt=""><span class="t"><span class="sb ${x.m}">${x.m==="fav"?"★":"?"}</span>${esc(shotName(s,x))}</span><span class="d">${d}</span></div>`}).join("")+`</div>`})()}
+  ${(()=>{const sh=shotsOf(s); if(s.approx) return ""; if(!sh.length) return `<div class="lbl">Shots at this location</div><div class="hint" style="padding:0">Mark individual photos below with ★ or ? to plan specific setups here.</div>`; let prev=null; return `<div class="lbl">Shots at this location · ${sh.length}</div><div class="shots">`+sh.map(x=>{const here={lat:x.p.lat??s.lat,lon:x.p.lon??s.lon}; const d=prev?fmtMi(miles(prev,here))+" from last":""; prev=here; return `<div class="shot" data-lb="${x.i}"><img loading="lazy" src="thumbs/${x.p.f}" alt=""><span class="t"><span class="sb ${x.m}">${x.m==="fav"?"★":"?"}</span>${esc(shotName(s,x))}</span><span class="d">${d}</span></div>`}).join("")+`</div>`})()}
   <div class="lbl">Nearest spots</div><div class="near">${near.map(({o,mi})=>`<div data-open="${o.id}"><span class="n"><span class="num" style="background:${COLORS[o.area]}">${o.n}</span>${esc(o.name)}</span><span class="d">${legTxt(s,o)}</span></div>`).join("")}</div>
-  <div class="lbl">Photos · ${s.photos.length}</div>`;
+  ${s.photos.length?`<div class="lbl">Photos · ${s.photos.length}</div>`:""}`;
   sets.forEach(set=>{ if(set) h+=`<div class="setlbl">${esc(set)}</div>`;
     h+=`<div class="grid">`+s.photos.map((p,i)=>p.s!==set?"":`${(()=>{const m=st.picks[pk(s,p)]||"",lab=st.plabels[pk(s,p)];return `<div class="ph ${m}" data-lb="${i}"><img loading="lazy" src="thumbs/${p.f}" alt="${esc(p.n)}"><span class="pm ${m?"has":""}"><button class="fav ${m==="fav"?"on":""}" data-pick="${i}|fav" title="Favorite shot">★</button><button class="maybe ${m==="maybe"?"on":""}" data-pick="${i}|maybe" title="Considering">?</button></span>${lab?`<span class="lab">${esc(lab)}</span>`:""}`})()}${p.nogps?'<span class="nogps">no GPS</span>':""}</div>`).join("")+`</div>`; });
   h+=`</div>`; $("side").innerHTML=h;
@@ -436,7 +437,7 @@ function openSpot(id,fromMap){
   if(measuring && fromMap) return;
   view.spot=id; view.tab="spots"; render(); $("side").scrollTop=0;
   const s=BY[id]; const b=L.latLngBounds(s.photos.filter(p=>!p.nogps).map(p=>[p.lat,p.lon]));
-  if(b.isValid()) map.flyToBounds(b.pad(.35),{maxZoom:19,duration:.6}); else map.flyTo([s.lat,s.lon],17);
+  if(b.isValid()) map.flyToBounds(b.pad(.35),{maxZoom:19,duration:.6}); else map.flyTo([s.lat,s.lon],s.approx?14:17);
 }
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-mark],[data-open],[data-back],[data-area],[data-mf],[data-addday],[data-mv],[data-rm],[data-pick],[data-lb],[data-shot]"); if(!t) return;
